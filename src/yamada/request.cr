@@ -17,7 +17,8 @@ module Yamada
       @method = method.upcase
       @path = path
       @headers = headers
-      @request_body = RequestBody.new(body)
+      content_type = headers.find { |name, _| name.downcase == "content-type" }.try { |entry| entry[1] }
+      @request_body = RequestBody.new(body, content_type)
       query = path.split('?', 2)[1]? || ""
       @query_params = URI::Params.parse(query)
     end

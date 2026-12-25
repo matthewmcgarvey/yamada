@@ -41,6 +41,31 @@ describe Yamada::RequestBody do
     form["name"].should eq("Crystal Lang")
     form.fetch_all("tag").should eq(["a", "b"])
   end
+
+  it "streams multipart parts inside the block" do
+    boundary = "YamadaBoundary"
+    payload = "--#{boundary}\r\n" \
+              "Content-Disposition: form-data; name=\"title\"\r\n" \
+              "\r\n" \
+              "hello\r\n" \
+              "--#{boundary}--\r\n"
+    io = IO::Memory.new(payload)
+    request = Yamada::Request.new(
+      "POST",
+      "/upload",
+      {"Content-Type" => "multipart/form-data; boundary=#{boundary}"},
+      io,
+    )
+    parts = [] of Tuple(String, String)
+
+    io.pos.should eq(0)
+    request.request_body.multipart do |part|
+      parts << {part.name, part.body.gets_to_end}
+    end
+
+    parts.should eq([{"title", "hello"}])
+    io.pos.should eq(payload.bytesize)
+  end
 end
 
 private struct RequestPayload
