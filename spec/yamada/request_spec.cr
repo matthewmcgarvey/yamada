@@ -14,4 +14,11 @@ describe Yamada::Request do
     request.headers["Content-Type"].should eq("application/json")
     request.body.should eq(%({"name":"book"}))
   end
+
+  it "parses decoded query parameters and preserves repeated values" do
+    request = Yamada::Request.new("GET", "/search?q=crystal+lang&tag=a&tag=b")
+
+    request.query_params["q"].should eq("crystal lang")
+    request.query_params.fetch_all("tag").should eq(["a", "b"])
+  end
 end

@@ -9,6 +9,14 @@ module Yamada
       @params.fetch(name) { raise KeyError.new("Missing route parameter: #{name}") }
     end
 
+    def query_param(name : String) : String?
+      @request.query_params[name]?
+    end
+
+    def query_params : URI::Params
+      @request.query_params
+    end
+
     def text(body : String, status : Int32 = 200) : Response
       Response.new(body, status, {"Content-Type" => "text/plain; charset=utf-8"})
     end

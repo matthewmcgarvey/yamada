@@ -10,6 +10,17 @@ describe Yamada::Context do
     context.param("id").should eq("42")
   end
 
+  it "provides decoded query parameters" do
+    context = Yamada::Context.new(
+      Yamada::Request.new("GET", "/search?q=crystal+lang&tag=a&tag=b"),
+      {} of String => String,
+    )
+
+    context.query_param("q").should eq("crystal lang")
+    context.query_param("missing").should be_nil
+    context.query_params.fetch_all("tag").should eq(["a", "b"])
+  end
+
   it "creates plain text responses" do
     context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
 
