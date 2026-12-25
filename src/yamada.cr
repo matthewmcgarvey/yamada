@@ -1,6 +1,20 @@
-# TODO: Write documentation for `Yamada`
+require "http/server"
+require "json"
+
+require "./yamada/request"
+require "./yamada/response"
+require "./yamada/context"
+require "./yamada/handler"
+require "./yamada/plugin"
+require "./yamada/application"
+
+# A small, Ktor-inspired HTTP framework for Crystal.
 module Yamada
   VERSION = "0.1.0"
 
-  # TODO: Put your code here
+  def self.application(&) : Application
+    app = Application.new
+    with app yield
+    app
+  end
 end

@@ -1,0 +1,32 @@
+require "../spec_helper"
+
+describe Yamada::Context do
+  it "provides route parameters" do
+    context = Yamada::Context.new(
+      Yamada::Request.new("GET", "/users/42"),
+      {"id" => "42"},
+    )
+
+    context.param("id").should eq("42")
+  end
+
+  it "creates plain text responses" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
+
+    response = context.text("hello", 201)
+
+    response.status.should eq(201)
+    response.body.should eq("hello")
+    response.headers["Content-Type"].should eq("text/plain; charset=utf-8")
+  end
+
+  it "creates JSON responses" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
+
+    response = context.json({"status" => "ok"})
+
+    response.status.should eq(200)
+    response.body.should eq(%({"status":"ok"}))
+    response.headers["Content-Type"].should eq("application/json; charset=utf-8")
+  end
+end

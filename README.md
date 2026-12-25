@@ -1,30 +1,49 @@
-# yamada
+# Yamada
 
-TODO: Write a description here
+A small, Ktor-inspired HTTP framework for Crystal. The first iteration provides
+a route DSL, path parameters, JSON/text responses, and composable plugins.
 
 ## Installation
 
-1. Add the dependency to your `shard.yml`:
+Add the dependency to your `shard.yml`:
 
-   ```yaml
-   dependencies:
-     yamada:
-       github: matthewmcgarvey/yamada
-   ```
+```yaml
+dependencies:
+  yamada:
+    github: matthewmcgarvey/yamada
+```
 
-2. Run `shards install`
+Then run `shards install`.
 
 ## Usage
 
 ```crystal
 require "yamada"
+
+app = Yamada.application do
+  get("/") do |context|
+    context.text("Hello, world!")
+  end
+
+  get("/users/:id") do |context|
+    context.json({"id" => context.param("id")})
+  end
+end
+
+app.listen("0.0.0.0", 3000)
 ```
 
-TODO: Write usage instructions here
+Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
+Path segments prefixed with `:` are exposed through `context.param(name)`.
+Handlers return a `Yamada::Response`, usually created with `context.text` or
+`context.json`. Plugins subclass `Yamada::Plugin` and wrap a route handler;
+register them with `install(plugin)` inside the application block.
+
+The API is an early sketch and is not intended to be a drop-in port of Ktor.
 
 ## Development
 
-TODO: Write development instructions here
+Run the specs with `crystal spec`.
 
 ## Contributing
 
