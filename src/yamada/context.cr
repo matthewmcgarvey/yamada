@@ -1,12 +1,53 @@
+require "http/cookies"
+
 module Yamada
   class Context
     getter request : Request
+    @response_cookies : HTTP::Cookies?
 
     def initialize(@request : Request, @params : Hash(String, String))
     end
 
+    def cookies : HTTP::Cookies
+      @request.cookies
+    end
+
+    def response_cookies? : HTTP::Cookies?
+      @response_cookies
+    end
+
     def request_body : RequestBody
       @request.request_body
+    end
+
+    def set_cookie(name : String, value : String) : HTTP::Cookie
+      response_cookies[name] = value
+    end
+
+    def set_cookie(cookie : HTTP::Cookie) : HTTP::Cookie
+      response_cookies << cookie
+    end
+
+    def delete_cookie(name : String, path : String? = nil, domain : String? = nil) : HTTP::Cookie
+      cookie = HTTP::Cookie.new(
+        name,
+        "",
+        path: path,
+        expires: Time.utc - 1.year,
+        domain: domain,
+      )
+      response_cookies << cookie
+    end
+
+    def clear_cookies(path : String? = nil, domain : String? = nil) : Nil
+      @request.cookies.each do |cookie|
+        delete_cookie(cookie.name, path, domain)
+      end
+      nil
+    end
+
+    private def response_cookies : HTTP::Cookies
+      @response_cookies ||= HTTP::Cookies.new
     end
 
     def param(name : String) : String

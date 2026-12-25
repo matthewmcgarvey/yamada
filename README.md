@@ -55,7 +55,13 @@ app.mount(UserRoutes.new)
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Path segments prefixed with `:` are exposed through `context.param(name)`.
 Read query strings with `context.query_param(name)` (returns `nil` when absent)
-or access all decoded values through `context.query_params`.
+or access all decoded values through `context.query_params`. Incoming cookies
+are parsed on the request and exposed through `context.cookies`. Set outgoing
+cookies with `context.set_cookie(name, value)` and expire them with
+`context.delete_cookie(name, path: ..., domain: ...)`. Use
+`context.clear_cookies(path: ..., domain: ...)` to expire all incoming cookies.
+Path and domain should match the cookies’ original scope; parsing uses
+`HTTP::Cookies`.
 Read incoming bodies through `context.request_body`: use `.text`, `.json(Type)`,
 `.form`, or `.bytes` for the desired representation. The underlying HTTP body
 IO is read only when one of these methods is called, and its contents are

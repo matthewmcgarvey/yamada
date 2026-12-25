@@ -88,4 +88,57 @@ describe Yamada::Application do
     response.status.should eq(404)
     response.body.should eq("Not Found")
   end
+
+  it "adds cookies set in the context to the response" do
+    app = Yamada::Application.new do
+      get("/") do |context|
+        context.set_cookie("theme", "dark")
+        context.text("hello")
+      end
+    end
+
+    response = app.call(Yamada::Request.new("GET", "/"))
+
+    response.cookies["theme"].value.should eq("dark")
+    response.headers.has_key?("Set-Cookie").should be_false
+  end
+
+  it "deletes a cookie by expiring a blank-valued cookie on the response" do
+    app = Yamada::Application.new do
+      get("/") do |context|
+        context.delete_cookie("session", path: "/account")
+        context.text("hello")
+      end
+    end
+
+    response = app.call(Yamada::Request.new("GET", "/"))
+    cookie = response.cookies["session"]
+    expires = cookie.expires.not_nil!
+
+    cookie.value.should eq("")
+    cookie.path.should eq("/account")
+    expires.should be < Time.utc - 364.days
+    expires.should be > Time.utc - 366.days
+  end
+
+  it "clears all incoming cookies by expiring each one on the response" do
+    app = Yamada::Application.new do
+      get("/") do |context|
+        context.clear_cookies(path: "/")
+        context.text("hello")
+      end
+    end
+    headers = HTTP::Headers.new
+    headers.add("Cookie", "session=abc")
+    headers.add("Cookie", "theme=dark")
+
+    response = app.call(Yamada::Request.new("GET", "/", headers))
+
+    response.cookies["session"].value.should eq("")
+    response.cookies["theme"].value.should eq("")
+    response.cookies["session"].path.should eq("/")
+    response.cookies["theme"].path.should eq("/")
+    response.cookies["session"].expires.not_nil!.should be < Time.utc
+    response.cookies["theme"].expires.not_nil!.should be < Time.utc
+  end
 end

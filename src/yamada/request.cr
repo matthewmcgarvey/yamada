@@ -1,5 +1,6 @@
 require "uri/params"
 require "http/headers"
+require "http/cookies"
 
 module Yamada
   class Request
@@ -8,6 +9,7 @@ module Yamada
     getter headers : HTTP::Headers
     getter request_body : RequestBody
     getter query_params : URI::Params
+    @cookies : HTTP::Cookies?
 
     def initialize(
       method : String,
@@ -22,6 +24,10 @@ module Yamada
       @request_body = RequestBody.new(body, content_type)
       query = path.split('?', 2)[1]? || ""
       @query_params = URI::Params.parse(query)
+    end
+
+    def cookies : HTTP::Cookies
+      @cookies ||= HTTP::Cookies.from_client_headers(@headers)
     end
   end
 end

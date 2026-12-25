@@ -108,7 +108,11 @@ module Yamada
         @plugins.reverse_each do |plugin|
           handler = plugin.wrap(handler)
         end
-        return handler.call(context)
+        response = handler.call(context)
+        if cookies = context.response_cookies?
+          response.cookies = cookies
+        end
+        return response
       end
 
       Response.new("Not Found", 404, {"Content-Type" => "text/plain; charset=utf-8"})
@@ -123,6 +127,9 @@ module Yamada
         http_context.response.status_code = response.status
         response.headers.each do |name, value|
           http_context.response.headers[name] = value
+        end
+        response.cookies.each do |cookie|
+          http_context.response.cookies << cookie
         end
         http_context.response.print(response.body)
       end

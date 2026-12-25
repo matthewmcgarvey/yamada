@@ -21,6 +21,29 @@ describe Yamada::Context do
     context.query_params.fetch_all("tag").should eq(["a", "b"])
   end
 
+  it "exposes incoming cookies" do
+    headers = HTTP::Headers.new
+    headers.add("Cookie", "session=abc")
+    headers.add("Cookie", "theme=dark")
+    context = Yamada::Context.new(
+      Yamada::Request.new("GET", "/", headers),
+      {} of String => String,
+    )
+
+    context.cookies["session"].value.should eq("abc")
+    context.cookies["theme"].value.should eq("dark")
+  end
+
+  it "does not create an outgoing cookie jar unless a cookie is set" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
+
+    context.response_cookies?.should be_nil
+
+    context.set_cookie("theme", "dark")
+
+    context.response_cookies?.not_nil!["theme"].value.should eq("dark")
+  end
+
   it "exposes a request body reader" do
     context = Yamada::Context.new(
       Yamada::Request.new("POST", "/", body: "hello"),

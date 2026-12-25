@@ -33,4 +33,15 @@ describe Yamada::Request do
     request.headers.get?("accept").should eq(["text/plain", "application/json"])
     request.headers.get?("SET-cookie").should eq(["first=1", "second=2"])
   end
+
+  it "parses incoming cookies from its headers" do
+    headers = HTTP::Headers.new
+    headers.add("Cookie", "session=abc")
+    headers.add("Cookie", "theme=dark")
+    request = Yamada::Request.new("GET", "/", headers)
+
+    request.cookies["session"].value.should eq("abc")
+    request.cookies["theme"].value.should eq("dark")
+  end
+
 end
