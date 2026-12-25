@@ -5,7 +5,7 @@ describe Yamada::Request do
     request = Yamada::Request.new(
       "post",
       "/items",
-      {"Content-Type" => "application/json"},
+      HTTP::Headers{"Content-Type" => "application/json"},
       %({"name":"book"}),
     )
 
@@ -20,5 +20,17 @@ describe Yamada::Request do
 
     request.query_params["q"].should eq("crystal lang")
     request.query_params.fetch_all("tag").should eq(["a", "b"])
+  end
+
+  it "preserves repeated headers and compares names case-insensitively" do
+    headers = HTTP::Headers.new
+    headers.add("Accept", "text/plain")
+    headers.add("Accept", "application/json")
+    headers.add("Set-Cookie", "first=1")
+    headers.add("Set-Cookie", "second=2")
+    request = Yamada::Request.new("GET", "/", headers)
+
+    request.headers.get?("accept").should eq(["text/plain", "application/json"])
+    request.headers.get?("SET-cookie").should eq(["first=1", "second=2"])
   end
 end

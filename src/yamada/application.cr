@@ -118,11 +118,7 @@ module Yamada
     def listen(host : String = "0.0.0.0", port : Int32 = 3000) : Nil
       server = HTTP::Server.new do |http_context|
         request = http_context.request
-        headers = Hash(String, String).new
-        request.headers.each do |name, value|
-          headers[name] = value.join(", ")
-        end
-        response = call(Request.new(request.method, request.path, headers, request.body))
+        response = call(Request.new(request.method, request.path, request.headers, request.body))
 
         http_context.response.status_code = response.status
         response.headers.each do |name, value|

@@ -53,7 +53,7 @@ describe Yamada::RequestBody do
     request = Yamada::Request.new(
       "POST",
       "/upload",
-      {"Content-Type" => "multipart/form-data; boundary=#{boundary}"},
+      HTTP::Headers{"Content-Type" => "multipart/form-data; boundary=#{boundary}"},
       io,
     )
     parts = [] of Tuple(String, String)
