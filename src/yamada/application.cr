@@ -12,14 +12,29 @@ module Yamada
 
     @routes : Array(Route)
     @plugins : Array(Plugin)
+    @route_prefix : String
 
     def initialize
       @routes = [] of Route
       @plugins = [] of Plugin
+      @route_prefix = ""
     end
 
     def install(plugin : Plugin) : self
       @plugins << plugin
+      self
+    end
+
+    def route(prefix : String, &)
+      previous_prefix = @route_prefix
+      @route_prefix = join_paths(previous_prefix, prefix)
+
+      begin
+        with self yield
+      ensure
+        @route_prefix = previous_prefix
+      end
+
       self
     end
 
@@ -95,8 +110,13 @@ module Yamada
     end
 
     private def add_route(method : String, path : String, handler : Handler) : self
-      @routes << Route.new(method, path, handler)
+      @routes << Route.new(method, join_paths(@route_prefix, path), handler)
       self
+    end
+
+    private def join_paths(prefix : String, path : String) : String
+      segments = (prefix.split('/') + path.split('/')).reject(&.empty?)
+      "/#{segments.join("/")}"
     end
 
     def self.path_segments(path : String) : Array(String)

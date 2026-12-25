@@ -28,6 +28,10 @@ app = Yamada.application do
   get("/users/:id") do |context|
     context.json({"id" => context.param("id")})
   end
+
+  route("/posts") do
+    get("/") { |context| context.text("Posts index") }
+  end
 end
 
 app.listen("0.0.0.0", 3000)
@@ -35,6 +39,8 @@ app.listen("0.0.0.0", 3000)
 
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Path segments prefixed with `:` are exposed through `context.param(name)`.
+Use `route(prefix) do ... end` to group routes under a shared path prefix;
+groups can be nested.
 Handlers return a `Yamada::Response`, usually created with `context.text` or
 `context.json`. Plugins subclass `Yamada::Plugin` and wrap a route handler;
 register them with `install(plugin)` inside the application block.

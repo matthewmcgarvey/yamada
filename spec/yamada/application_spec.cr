@@ -37,6 +37,38 @@ describe Yamada::Application do
     response.body.should eq("found")
   end
 
+  it "groups routes under a shared prefix" do
+    app = Yamada::Application.new do
+      route("/users") do
+        get("/") { |context| context.text("Users index") }
+      end
+      route("/posts") do
+        get("/") { |context| context.text("Posts index") }
+      end
+    end
+
+    users_response = app.call(Yamada::Request.new("GET", "/users"))
+    posts_response = app.call(Yamada::Request.new("GET", "/posts"))
+
+    users_response.body.should eq("Users index")
+    posts_response.body.should eq("Posts index")
+  end
+
+  it "supports nested route groups" do
+    app = Yamada::Application.new do
+      route("/users") do
+        route("/:user_id/posts") do
+          get("/") { |context| context.text("user:#{context.param("user_id")}") }
+        end
+      end
+    end
+
+    response = app.call(Yamada::Request.new("GET", "/users/42/posts"))
+
+    response.status.should eq(200)
+    response.body.should eq("user:42")
+  end
+
   it "does not match a route registered for another HTTP method" do
     app = Yamada::Application.new do
       get("/") { |context| context.text("hello") }
