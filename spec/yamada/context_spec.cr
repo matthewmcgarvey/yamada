@@ -21,6 +21,15 @@ describe Yamada::Context do
     context.query_params.fetch_all("tag").should eq(["a", "b"])
   end
 
+  it "exposes a request body reader" do
+    context = Yamada::Context.new(
+      Yamada::Request.new("POST", "/", body: "hello"),
+      {} of String => String,
+    )
+
+    context.request_body.text.should eq("hello")
+  end
+
   it "creates plain text responses" do
     context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
 
