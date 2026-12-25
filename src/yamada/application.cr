@@ -122,8 +122,7 @@ module Yamada
         request.headers.each do |name, value|
           headers[name] = value.join(", ")
         end
-        body = request.body.try(&.gets_to_end) || ""
-        response = call(Request.new(request.method, request.path, headers, body))
+        response = call(Request.new(request.method, request.path, headers, request.body))
 
         http_context.response.status_code = response.status
         response.headers.each do |name, value|

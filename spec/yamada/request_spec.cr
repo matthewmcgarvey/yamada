@@ -12,7 +12,7 @@ describe Yamada::Request do
     request.method.should eq("POST")
     request.path.should eq("/items")
     request.headers["Content-Type"].should eq("application/json")
-    request.body.should eq(%({"name":"book"}))
+    request.request_body.json(NamedTuple(name: String)).should eq({name: "book"})
   end
 
   it "parses decoded query parameters and preserves repeated values" do

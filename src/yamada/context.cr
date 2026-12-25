@@ -1,10 +1,12 @@
 module Yamada
   class Context
     getter request : Request
-    getter request_body : RequestBody
 
     def initialize(@request : Request, @params : Hash(String, String))
-      @request_body = RequestBody.new(@request.body)
+    end
+
+    def request_body : RequestBody
+      @request.request_body
     end
 
     def param(name : String) : String

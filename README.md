@@ -57,7 +57,9 @@ Path segments prefixed with `:` are exposed through `context.param(name)`.
 Read query strings with `context.query_param(name)` (returns `nil` when absent)
 or access all decoded values through `context.query_params`.
 Read incoming bodies through `context.request_body`: use `.text`, `.json(Type)`,
-`.form`, or `.bytes` for the desired representation.
+`.form`, or `.bytes` for the desired representation. The underlying HTTP body
+IO is read only when one of these methods is called, and its contents are
+cached for subsequent conversions.
 Use `route(prefix) do ... end` to group routes under a shared path prefix;
 groups can be nested.
 Handlers return a `Yamada::Response`, usually created with `context.text` or

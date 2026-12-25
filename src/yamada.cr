@@ -1,8 +1,8 @@
 require "http/server"
 require "json"
 
-require "./yamada/request"
 require "./yamada/request_body"
+require "./yamada/request"
 require "./yamada/response"
 require "./yamada/context"
 require "./yamada/handler"

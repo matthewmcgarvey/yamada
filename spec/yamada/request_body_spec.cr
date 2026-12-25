@@ -8,6 +8,15 @@ describe Yamada::RequestBody do
     String.new(body.bytes).should eq("hello")
   end
 
+  it "does not read the IO until a representation is requested" do
+    io = IO::Memory.new("lazy body")
+    request = Yamada::Request.new("POST", "/", body: io)
+
+    io.pos.should eq(0)
+    request.request_body.text.should eq("lazy body")
+    io.pos.should eq("lazy body".bytesize)
+  end
+
   it "deserializes JSON into a generic JSON::Any" do
     body = Yamada::RequestBody.new(%({"name":"Crystal"}))
 
