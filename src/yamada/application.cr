@@ -39,6 +39,11 @@ module Yamada
       self
     end
 
+    def mount(route_set : RouteSet) : self
+      route_set.register(self)
+      self
+    end
+
     def route(prefix : String, &)
       previous_prefix = @route_prefix
       previous_scoped_plugins = @scoped_plugins.dup

@@ -6,6 +6,7 @@ require "./yamada/response"
 require "./yamada/context"
 require "./yamada/handler"
 require "./yamada/plugin"
+require "./yamada/route_set"
 require "./yamada/application"
 
 # A small, Ktor-inspired HTTP framework for Crystal.

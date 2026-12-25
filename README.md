@@ -37,6 +37,21 @@ end
 app.listen("0.0.0.0", 3000)
 ```
 
+For larger applications, put route sets in separate files and mount them:
+
+```crystal
+class UserRoutes < Yamada::RouteSet
+  def register(app : Yamada::Application) : Yamada::Application
+    app.route("/users") do
+      get("/") { |context| context.text("Users index") }
+    end
+  end
+end
+
+app = Yamada::Application.new
+app.mount(UserRoutes.new)
+```
+
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Path segments prefixed with `:` are exposed through `context.param(name)`.
 Use `route(prefix) do ... end` to group routes under a shared path prefix;
