@@ -1,0 +1,9 @@
+name: yamada
+version: 0.1.0
+
+authors:
+  - Matthew McGarvey
+
+crystal: '>= 1.22.3'
+
+license: MIT
