@@ -43,7 +43,9 @@ Use `route(prefix) do ... end` to group routes under a shared path prefix;
 groups can be nested.
 Handlers return a `Yamada::Response`, usually created with `context.text` or
 `context.json`. Plugins subclass `Yamada::Plugin` and wrap a route handler;
-register them with `install(plugin)` inside the application block.
+register them with `install(plugin)`. Application-level installs apply to all
+routes; installs inside a `route` group apply only to that group and nested
+groups, not to sibling sections.
 
 The API is an early sketch and is not intended to be a drop-in port of Ktor.
 

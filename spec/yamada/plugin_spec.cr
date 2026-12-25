@@ -12,6 +12,31 @@ describe Yamada::Plugin do
     response.body.should eq("hello")
     response.headers["X-Example"].should eq("yes")
   end
+
+  it "scopes plugins to a route group and its nested groups" do
+    app = Yamada::Application.new do
+      route("/users") do
+        install(AddHeaderPlugin.new("X-Section", "users"))
+        get("/") { |context| context.text("Users index") }
+
+        route("/:user_id/posts") do
+          get("/") { |context| context.text("User posts") }
+        end
+      end
+
+      route("/posts") do
+        get("/") { |context| context.text("Posts index") }
+      end
+    end
+
+    users_response = app.call(Yamada::Request.new("GET", "/users"))
+    nested_response = app.call(Yamada::Request.new("GET", "/users/42/posts"))
+    sibling_response = app.call(Yamada::Request.new("GET", "/posts"))
+
+    users_response.headers["X-Section"].should eq("users")
+    nested_response.headers["X-Section"].should eq("users")
+    sibling_response.headers.has_key?("X-Section").should be_false
+  end
 end
 
 private class AddHeaderPlugin < Yamada::Plugin

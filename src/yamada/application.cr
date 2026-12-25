@@ -4,35 +4,53 @@ module Yamada
       getter method : String
       getter segments : Array(String)
       getter handler : Handler
+      getter plugins : Array(Plugin)
 
-      def initialize(@method : String, path : String, @handler : Handler)
+      def initialize(
+        @method : String,
+        path : String,
+        @handler : Handler,
+        @plugins : Array(Plugin),
+      )
         @segments = Application.path_segments(path)
       end
     end
 
     @routes : Array(Route)
     @plugins : Array(Plugin)
+    @scoped_plugins : Array(Plugin)
+    @route_depth : Int32
     @route_prefix : String
 
     def initialize
       @routes = [] of Route
       @plugins = [] of Plugin
+      @scoped_plugins = [] of Plugin
+      @route_depth = 0
       @route_prefix = ""
     end
 
     def install(plugin : Plugin) : self
-      @plugins << plugin
+      if @route_depth > 0
+        @scoped_plugins << plugin
+      else
+        @plugins << plugin
+      end
       self
     end
 
     def route(prefix : String, &)
       previous_prefix = @route_prefix
+      previous_scoped_plugins = @scoped_plugins.dup
       @route_prefix = join_paths(previous_prefix, prefix)
+      @route_depth += 1
 
       begin
         with self yield
       ensure
         @route_prefix = previous_prefix
+        @scoped_plugins = previous_scoped_plugins
+        @route_depth -= 1
       end
 
       self
@@ -79,6 +97,9 @@ module Yamada
 
         context = Context.new(request, params)
         handler = route.handler
+        route.plugins.reverse_each do |plugin|
+          handler = plugin.wrap(handler)
+        end
         @plugins.reverse_each do |plugin|
           handler = plugin.wrap(handler)
         end
@@ -110,7 +131,12 @@ module Yamada
     end
 
     private def add_route(method : String, path : String, handler : Handler) : self
-      @routes << Route.new(method, join_paths(@route_prefix, path), handler)
+      @routes << Route.new(
+        method,
+        join_paths(@route_prefix, path),
+        handler,
+        @scoped_plugins.dup,
+      )
       self
     end
 
