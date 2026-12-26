@@ -69,6 +69,32 @@ end
 Non-matching requests receive `406 Not Acceptable` without reaching the route.
 Requests without an `Accept` header are allowed.
 
+Install the signed-cookie session plugin to access session data in handlers:
+
+```crystal
+install(Yamada::Plugins::Session.new(ENV.fetch("YAMADA_SESSION_SECRET")))
+
+post("/login") do |context|
+  context.session["user_id"] = "42"
+  context.text("signed in")
+end
+
+get("/profile") do |context|
+  user_id = context.session.get?("user_id", String)
+  context.text("user: #{user_id}")
+end
+```
+
+Use a private, high-entropy signing secret of at least 32 bytes. By default,
+session values are JSON-serialized into a signed, **not encrypted**, cookie.
+To encrypt the payload before it is signed, provide a
+`Yamada::Plugins::SessionEncryption` implementation via `encryption:`. Use
+authenticated encryption and manage its key separately from the signing secret;
+the plugin verifies the signature before decrypting. The cookie defaults to
+`HttpOnly`, `Secure`, `SameSite=Lax`, and a 30-day lifetime; pass `secure: false`
+only for local plain-HTTP development. Changing the signing secret invalidates
+existing sessions.
+
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `context.head(status, headers)` to return a bodyless response with the
 specified status and headers.

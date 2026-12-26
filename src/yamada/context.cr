@@ -2,8 +2,18 @@ module Yamada
   class Context
     getter request : Request
     @response_cookies : HTTP::Cookies?
+    @session : Session?
 
     def initialize(@request : Request, @params : Hash(String, String))
+    end
+
+    # Available when Yamada::Plugins::Session is installed.
+    def session : Session
+      @session || raise ArgumentError.new("No session plugin is installed for this request")
+    end
+
+    def session=(session : Session) : Session
+      @session = session
     end
 
     def cookies : HTTP::Cookies
