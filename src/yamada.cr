@@ -8,6 +8,7 @@ require "./yamada/response"
 require "./yamada/context"
 require "./yamada/handler"
 require "./yamada/plugin"
+require "./yamada/plugins"
 require "./yamada/route_set"
 require "./yamada/application"
 

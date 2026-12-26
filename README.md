@@ -56,6 +56,19 @@ app = Yamada::Application.new
 app.mount(UserRoutes.new)
 ```
 
+Install `Yamada::Plugins::AcceptContentTypes` in an application or route group to reject
+requests that don't accept any configured response type:
+
+```crystal
+route("/api") do
+  install(Yamada::Plugins::AcceptContentTypes.new("application/json"))
+  get("/") { |context| context.json({"status" => "ok"}) }
+end
+```
+
+Non-matching requests receive `406 Not Acceptable` without reaching the route.
+Requests without an `Accept` header are allowed.
+
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `on_exception(ExceptionType) { |context, error| ... }` for a specific
 exception class and an untyped `on_exception { ... }` as a fallback. Handlers

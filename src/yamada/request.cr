@@ -37,7 +37,11 @@ module Yamada
     end
 
     def negotiate_content_type(*supported : String) : String?
-      accept.negotiate(supported.to_a)
+      negotiate_content_type(supported.to_a)
+    end
+
+    def negotiate_content_type(supported : Array(String)) : String?
+      accept.negotiate(supported)
     end
 
     private def accept : Accept

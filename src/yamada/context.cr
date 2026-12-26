@@ -86,6 +86,10 @@ module Yamada
       @request.negotiate_content_type(*supported)
     end
 
+    def negotiate_content_type(supported : Array(String)) : String?
+      @request.negotiate_content_type(supported)
+    end
+
     def text(body : String, status : Int32 = 200) : Response
       Response.new(body, status, {"Content-Type" => "text/plain; charset=utf-8"})
     end

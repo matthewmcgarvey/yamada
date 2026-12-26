@@ -72,5 +72,4 @@ describe Yamada::Request do
     request.accepts?("application/json").should be_true
     request.negotiate_content_type("text/plain", "application/json").should eq("text/plain")
   end
-
 end
