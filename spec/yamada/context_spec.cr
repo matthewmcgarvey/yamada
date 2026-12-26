@@ -104,6 +104,16 @@ describe Yamada::Context do
     response.headers["Content-Type"].should eq("application/json; charset=utf-8")
   end
 
+  it "creates a bodyless response with a status and headers" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
+
+    response = context.head(202, {"X-Job" => "queued"})
+
+    response.status.should eq(202)
+    response.body.should eq("")
+    response.headers["X-Job"].should eq("queued")
+  end
+
   it "returns a file resolved relative to the current working directory" do
     context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
 

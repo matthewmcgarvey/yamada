@@ -70,6 +70,8 @@ Non-matching requests receive `406 Not Acceptable` without reaching the route.
 Requests without an `Accept` header are allowed.
 
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
+Use `context.head(status, headers)` to return a bodyless response with the
+specified status and headers.
 Route handlers can modify response headers on the returned `Response`:
 
 ```crystal
