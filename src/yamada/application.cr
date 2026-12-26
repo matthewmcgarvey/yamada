@@ -135,6 +135,8 @@ module Yamada
 
     def call(request : Request) : Response
       request_segments = self.class.path_segments(request.path)
+      matched_route : Route? = nil
+      matched_params = Hash(String, String).new
 
       @routes.each do |route|
         next unless route.method == request.method
@@ -152,35 +154,65 @@ module Yamada
         end
         next unless matched
 
-        context = Context.new(request, params)
-        begin
-          handler = route.handler
-          route.plugins.reverse_each do |plugin|
-            handler = plugin.wrap(handler)
-          end
-          @plugins.reverse_each do |plugin|
-            handler = plugin.wrap(handler)
-          end
-          response = handler.call(context)
-        rescue exception : Exception
-          error_handler = exception_handler_for(exception, route.exception_handlers)
-          response = if error_handler
-                       error_handler.call(context, exception)
-                     else
-                       Response.new(
-                         "Internal Server Error",
-                         500,
-                         {"Content-Type" => "text/plain; charset=utf-8"},
-                       )
-                     end
-        end
-        if cookies = context.response_cookies?
-          response.cookies = cookies
-        end
-        return response
+        matched_route = route
+        matched_params = params
+        break
       end
 
-      Response.new("Not Found", 404, {"Content-Type" => "text/plain; charset=utf-8"})
+      context = Context.new(request, matched_params)
+      route_handlers = matched_route.try(&.exception_handlers) || [] of ExceptionHandlerEntry
+      route_handler : Handler
+      if route = matched_route
+        route_handler = route.handler
+        route.plugins.reverse_each do |plugin|
+          route_handler = plugin.wrap(route_handler)
+        end
+      else
+        route_handler = ->(_context : Context) do
+          Response.new("Not Found", 404, {"Content-Type" => "text/plain; charset=utf-8"})
+        end
+      end
+
+      handler = ->(route_context : Context) do
+        begin
+          route_handler.call(route_context)
+        rescue exception : Exception
+          error_handler = exception_handler_for(exception, route_handlers)
+          if error_handler
+            error_handler.call(route_context, exception)
+          else
+            Response.new(
+              "Internal Server Error",
+              500,
+              {"Content-Type" => "text/plain; charset=utf-8"},
+            )
+          end
+        end
+      end
+
+      @plugins.reverse_each do |plugin|
+        handler = plugin.wrap(handler)
+      end
+
+      begin
+        response = handler.call(context)
+      rescue exception : Exception
+        error_handler = exception_handler_for(exception, route_handlers)
+        response = if error_handler
+                     error_handler.call(context, exception)
+                   else
+                     Response.new(
+                       "Internal Server Error",
+                       500,
+                       {"Content-Type" => "text/plain; charset=utf-8"},
+                     )
+                   end
+      end
+
+      if cookies = context.response_cookies?
+        response.cookies = cookies
+      end
+      response
     end
 
     # Starts a standard-library HTTP server and dispatches incoming requests.

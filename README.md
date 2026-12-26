@@ -129,6 +129,11 @@ check, not a secret token. The expected scheme defaults to HTTPS; set
 are issued with `SameSite=Lax`; browsers do not send cookie attributes back in
 requests, so the server cannot verify `SameSite` on an incoming cookie.
 
+Install `Yamada::Plugins::RequestLogging` to write one access-log line per
+request to standard output. Pass an `IO` to the constructor to choose another
+destination. The log includes the method, path, status, and elapsed time; query
+strings are omitted.
+
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `context.head(status, headers)` to return a bodyless response with the
 specified status and headers.
