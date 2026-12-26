@@ -67,9 +67,12 @@ If no handler matches, Yamada returns a generic `500 Internal Server Error`
 response without exposing the exception details.
 Path segments prefixed with `:` are exposed through `context.param(name)`.
 Read query strings with `context.query_param(name)` (returns `nil` when absent)
-or access all decoded values through `context.query_params`. Incoming cookies
-are parsed on the request and exposed through `context.cookies`. Set outgoing
-cookies with `context.set_cookie(name, value)` and expire them with
+or access all decoded values through `context.query_params`. Use
+`context.accepts?(media_type)` to check `Accept` and
+`context.negotiate_content_type(...)` to choose among supported types. Helpers
+include `accepts_json?`, `accepts_html?`, `accepts_text?`, and `accepts_xml?`.
+Incoming cookies are parsed on the request and exposed through `context.cookies`.
+Set outgoing cookies with `context.set_cookie(name, value)` and expire them with
 `context.delete_cookie(name, path: ..., domain: ...)`. Use
 `context.clear_cookies(path: ..., domain: ...)` to expire all incoming cookies.
 Path and domain should match the cookies’ original scope; parsing uses

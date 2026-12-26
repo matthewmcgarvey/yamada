@@ -62,6 +62,30 @@ module Yamada
       @request.query_params
     end
 
+    def accepts?(media_type : String) : Bool
+      @request.accepts?(media_type)
+    end
+
+    def accepts_json? : Bool
+      accepts?("application/json")
+    end
+
+    def accepts_html? : Bool
+      accepts?("text/html")
+    end
+
+    def accepts_text? : Bool
+      accepts?("text/plain")
+    end
+
+    def accepts_xml? : Bool
+      accepts?("application/xml") || accepts?("text/xml")
+    end
+
+    def negotiate_content_type(*supported : String) : String?
+      @request.negotiate_content_type(*supported)
+    end
+
     def text(body : String, status : Int32 = 200) : Response
       Response.new(body, status, {"Content-Type" => "text/plain; charset=utf-8"})
     end

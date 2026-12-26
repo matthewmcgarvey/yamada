@@ -21,6 +21,37 @@ describe Yamada::Context do
     context.query_params.fetch_all("tag").should eq(["a", "b"])
   end
 
+  it "exposes content negotiation helpers" do
+    context = Yamada::Context.new(
+      Yamada::Request.new(
+        "GET",
+        "/",
+        HTTP::Headers{"Accept" => "application/json"},
+      ),
+      {} of String => String,
+    )
+
+    context.accepts?("application/json").should be_true
+    context.negotiate_content_type("text/plain", "application/json").should eq("application/json")
+    context.accepts_json?.should be_true
+    context.accepts_html?.should be_false
+  end
+
+  it "provides helpers for common accepted content types" do
+    headers = HTTP::Headers{
+      "Accept" => "application/json, text/html, text/plain, text/xml",
+    }
+    context = Yamada::Context.new(
+      Yamada::Request.new("GET", "/", headers),
+      {} of String => String,
+    )
+
+    context.accepts_json?.should be_true
+    context.accepts_html?.should be_true
+    context.accepts_text?.should be_true
+    context.accepts_xml?.should be_true
+  end
+
   it "exposes incoming cookies" do
     headers = HTTP::Headers.new
     headers.add("Cookie", "session=abc")

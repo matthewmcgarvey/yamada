@@ -2,6 +2,7 @@ require "http/server"
 require "json"
 
 require "./yamada/request_body"
+require "./yamada/accept"
 require "./yamada/request"
 require "./yamada/response"
 require "./yamada/context"

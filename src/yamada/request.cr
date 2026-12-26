@@ -10,6 +10,7 @@ module Yamada
     getter request_body : RequestBody
     getter query_params : URI::Params
     @cookies : HTTP::Cookies?
+    @accept : Accept?
 
     def initialize(
       method : String,
@@ -24,10 +25,23 @@ module Yamada
       @request_body = RequestBody.new(body, content_type)
       query = path.split('?', 2)[1]? || ""
       @query_params = URI::Params.parse(query)
+      @accept = nil
     end
 
     def cookies : HTTP::Cookies
       @cookies ||= HTTP::Cookies.from_client_headers(@headers)
+    end
+
+    def accepts?(media_type : String) : Bool
+      accept.accepts?(media_type)
+    end
+
+    def negotiate_content_type(*supported : String) : String?
+      accept.negotiate(supported.to_a)
+    end
+
+    private def accept : Accept
+      @accept ||= Accept.new(@headers)
     end
   end
 end

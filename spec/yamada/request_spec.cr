@@ -44,4 +44,33 @@ describe Yamada::Request do
     request.cookies["theme"].value.should eq("dark")
   end
 
+  it "matches accepted media types, wildcards, and quality values" do
+    headers = HTTP::Headers{
+      "Accept" => "application/json;q=0.9, text/*;q=0.5, */*;q=0.1",
+    }
+    request = Yamada::Request.new("GET", "/", headers)
+
+    request.accepts?("application/json").should be_true
+    request.accepts?("text/plain").should be_true
+    request.accepts?("image/png").should be_true
+    request.negotiate_content_type("text/html", "application/json").should eq("application/json")
+  end
+
+  it "lets a more specific zero-quality range override a wildcard" do
+    headers = HTTP::Headers{
+      "Accept" => "application/*;q=0.8, application/problem+json;q=0, */*;q=0.1",
+    }
+    request = Yamada::Request.new("GET", "/", headers)
+
+    request.accepts?("application/problem+json").should be_false
+    request.accepts?("application/json").should be_true
+  end
+
+  it "accepts any content type when the Accept header is absent" do
+    request = Yamada::Request.new("GET", "/")
+
+    request.accepts?("application/json").should be_true
+    request.negotiate_content_type("text/plain", "application/json").should eq("text/plain")
+  end
+
 end
