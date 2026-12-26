@@ -70,6 +70,21 @@ Non-matching requests receive `406 Not Acceptable` without reaching the route.
 Requests without an `Accept` header are allowed.
 
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
+Route handlers can modify response headers on the returned `Response`:
+
+```crystal
+get("/") do |context|
+  response = context.text("Hello")
+  response.headers["X-Request-Id"] = "abc123"
+  response
+end
+```
+
+Return a static file with `context.file("public/index.html")`. Relative paths
+resolve from the process's current working directory; content types are inferred
+from the filename, and missing files return 404. Files are streamed to the
+response; reading `response.body` directly will materialize the stream.
+
 Use `on_exception(ExceptionType) { |context, error| ... }` for a specific
 exception class and an untyped `on_exception { ... }` as a fallback. Handlers
 are tried in definition order within the current route group; typed handlers

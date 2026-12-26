@@ -17,6 +17,17 @@ describe Yamada::Response do
     response.headers["X-Example"].should eq("yes")
   end
 
+  it "streams an IO body to the output without materializing it first" do
+    input = IO::Memory.new("streamed response")
+    response = Yamada::Response.new(input)
+    output = IO::Memory.new
+
+    input.pos.should eq(0)
+    response.write_body(output)
+
+    output.to_s.should eq("streamed response")
+  end
+
   it "adopts an assigned cookie collection" do
     response = Yamada::Response.new
     cookies = HTTP::Cookies.new

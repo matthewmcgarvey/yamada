@@ -1,4 +1,5 @@
 require "http/cookies"
+require "mime"
 
 module Yamada
   class Context
@@ -97,6 +98,14 @@ module Yamada
     def json(value, status : Int32 = 200) : Response
       body = value.to_json
       Response.new(body, status, {"Content-Type" => "application/json; charset=utf-8"})
+    end
+
+    def file(path : String, status : Int32 = 200, content_type : String? = nil) : Response
+      file_path = File.expand_path(path, Dir.current)
+      content_type ||= MIME.from_filename(file_path, "application/octet-stream")
+      Response.new(File.open(file_path), status, {"Content-Type" => content_type})
+    rescue File::NotFoundError
+      Response.new("Not Found", 404, {"Content-Type" => "text/plain; charset=utf-8"})
     end
   end
 end

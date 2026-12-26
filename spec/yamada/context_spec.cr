@@ -103,4 +103,22 @@ describe Yamada::Context do
     response.body.should eq(%({"status":"ok"}))
     response.headers["Content-Type"].should eq("application/json; charset=utf-8")
   end
+
+  it "returns a file resolved relative to the current working directory" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
+
+    response = context.file("README.md")
+
+    response.status.should eq(200)
+    response.body.should eq(File.read(File.join(Dir.current, "README.md")))
+    response.headers["Content-Type"].should eq("text/markdown")
+  end
+
+  it "returns 404 for a missing file" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
+
+    response = context.file("does-not-exist.txt")
+
+    response.status.should eq(404)
+  end
 end

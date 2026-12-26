@@ -196,7 +196,7 @@ module Yamada
         response.cookies.each do |cookie|
           http_context.response.cookies << cookie
         end
-        http_context.response.print(response.body)
+        response.write_body(http_context.response)
       end
       server.bind_tcp(host, port)
       server.listen
