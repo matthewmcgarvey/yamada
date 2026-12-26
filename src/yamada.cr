@@ -1,5 +1,7 @@
-require "http/server"
+require "http"
 require "json"
+require "mime"
+require "uri"
 
 require "./yamada/request_body"
 require "./yamada/accept"

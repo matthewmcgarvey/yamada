@@ -1,7 +1,3 @@
-require "json"
-require "http/formdata"
-require "uri/params"
-
 module Yamada
   # Provides convenient representations of an incoming request body.
   class RequestBody

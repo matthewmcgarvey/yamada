@@ -1,7 +1,3 @@
-require "uri/params"
-require "http/headers"
-require "http/cookies"
-
 module Yamada
   class Request
     getter method : String

@@ -1,5 +1,3 @@
-require "http/cookies"
-
 module Yamada
   class Response
     getter status : Int32

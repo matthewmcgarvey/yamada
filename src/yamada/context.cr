@@ -1,6 +1,3 @@
-require "http/cookies"
-require "mime"
-
 module Yamada
   class Context
     getter request : Request
