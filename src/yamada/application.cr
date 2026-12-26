@@ -133,6 +133,15 @@ module Yamada
       add_route("DELETE", path, handler)
     end
 
+    def call(request : HTTP::Request) : Response
+      path = request.path
+      if query = request.query
+        path = "#{path}?#{query}"
+      end
+
+      call(Request.new(request.method, path, request.headers, request.body))
+    end
+
     def call(request : Request) : Response
       request_segments = self.class.path_segments(request.path)
       matched_route : Route? = nil
@@ -218,8 +227,7 @@ module Yamada
     # Starts a standard-library HTTP server and dispatches incoming requests.
     def listen(host : String = "0.0.0.0", port : Int32 = 3000) : Nil
       server = HTTP::Server.new do |http_context|
-        request = http_context.request
-        response = call(Request.new(request.method, request.path, request.headers, request.body))
+        response = call(http_context.request)
 
         http_context.response.status_code = response.status
         response.headers.each do |name, value|

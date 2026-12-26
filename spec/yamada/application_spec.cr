@@ -37,6 +37,18 @@ describe Yamada::Application do
     response.body.should eq("found")
   end
 
+  it "exposes query parameters from an HTTP server request" do
+    app = Yamada::Application.new do
+      get("/search") { |context| context.json({"query" => context.query_param("q")}) }
+    end
+
+    request = HTTP::Request.new("GET", "/search?q=bar")
+    response = app.call(request)
+
+    response.status.should eq(200)
+    response.body.should eq(%({"query":"bar"}))
+  end
+
   it "groups routes under a shared prefix" do
     app = Yamada::Application.new do
       route("/users") do
