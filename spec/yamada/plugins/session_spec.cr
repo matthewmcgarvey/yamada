@@ -138,6 +138,72 @@ describe Yamada::Plugins::Session do
       response.cookies["yamada_session"].expires.not_nil!.should be < Time.utc
     end
 
+    it "issues and validates a session CSRF token when enabled" do
+      app = Yamada::Application.new do
+        install(Yamada::Plugins::Session.new(
+          "s" * 32,
+          secure: false,
+          csrf_protection: true,
+        ))
+        get("/") do |context|
+          csrf_token = context.session[Yamada::Plugins::Session::CSRF_TOKEN_KEY].as_s
+          context.text(csrf_token)
+        end
+        post("/") { |context| context.text("route reached") }
+      end
+      token_response = app.call(Yamada::Request.new("GET", "/"))
+      cookie = token_response.cookies["yamada_session"]
+      token = token_response.body
+      headers = HTTP::Headers{"Cookie" => cookie.to_cookie_header}
+
+      rejected_response = app.call(Yamada::Request.new("POST", "/", headers))
+
+      rejected_response.status.should eq(403)
+      rejected_response.body.should eq("Forbidden")
+
+      headers["X-CSRF-Token"] = token
+      accepted_response = app.call(Yamada::Request.new("POST", "/", headers))
+
+      accepted_response.status.should eq(200)
+      accepted_response.body.should eq("route reached")
+    end
+
+    it "accepts a CSRF token in a URL-encoded form field" do
+      app = Yamada::Application.new do
+        install(Yamada::Plugins::Session.new(
+          "s" * 32,
+          secure: false,
+          csrf_protection: true,
+        ))
+        get("/") do |context|
+          csrf_token = context.session[Yamada::Plugins::Session::CSRF_TOKEN_KEY].as_s
+          context.text(csrf_token)
+        end
+        post("/") do |context|
+          submitted_token = context.request_body.form["_yamada_csrf_token"]?
+          context.text(submitted_token ? "route reached" : "missing form token")
+        end
+      end
+      token_response = app.call(Yamada::Request.new("GET", "/"))
+      cookie = token_response.cookies["yamada_session"]
+      token = token_response.body
+      headers = HTTP::Headers{
+        "Cookie"       => cookie.to_cookie_header,
+        "Content-Type" => "application/x-www-form-urlencoded",
+      }
+
+      response = app.call(Yamada::Request.new(
+        "POST",
+        "/",
+        headers,
+        "_yamada_csrf_token=#{token}",
+      ))
+
+      response.status.should eq(200)
+      response.body.should eq("route reached")
+      response.headers["X-CSRF-Token"]?.should be_nil
+    end
+
     it "requires a sufficiently long signing secret" do
       expect_raises(ArgumentError, "Session secret must be at least 32 bytes") do
         Yamada::Plugins::Session.new("short")
@@ -201,6 +267,14 @@ describe Yamada::Plugins::Session do
       storage.write("expired", %({"user_id":"42"}), Time.utc - 1.second)
 
       storage.read("expired").should be_nil
+    end
+
+    it "does not allow CSRF protection with server-side storage" do
+      storage = Yamada::Plugins::Session::InMemorySessionStorage.new
+
+      expect_raises(ArgumentError, "Session CSRF protection requires cookie-backed session storage") do
+        Yamada::Plugins::Session.new(storage: storage, csrf_protection: true)
+      end
     end
   end
 end

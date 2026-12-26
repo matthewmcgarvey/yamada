@@ -114,6 +114,24 @@ reads, writes, and deletes session data while managing its cookie. Its `read`
 must reject invalid or expired sessions. Server-side storage is not encrypted
 by the plugin; configure at-rest protection in the storage backend if needed.
 
+Enable session-based CSRF protection with `csrf_protection: true`:
+
+```crystal
+install(Yamada::Plugins::Session.new(
+  ENV.fetch("YAMADA_SESSION_SECRET"),
+  csrf_protection: true,
+))
+```
+
+Safe requests create a token in the session; they aren't CSRF-checked, and no
+token header is added to the response. Render the token in a hidden form field
+using `context.session[Yamada::Plugins::Session::CSRF_TOKEN_KEY].as_s`. Unsafe
+requests must submit it as `_yamada_csrf_token` in a URL-encoded form body or in
+the `X-CSRF-Token` request header. CSRF protection requires cookie-backed
+sessions and cannot be enabled with server-side session storage. The session
+cookie remains `HttpOnly`, `Secure`, and `SameSite=Lax` by default; pass
+`secure: false` only for local plain-HTTP development.
+
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `context.head(status, headers)` to return a bodyless response with the
 specified status and headers.
