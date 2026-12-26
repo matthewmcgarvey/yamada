@@ -101,6 +101,11 @@ module Yamada
       Response.new("", status, headers)
     end
 
+    def redirect(location : String, status : Int32 = 302) : Response
+      raise ArgumentError.new("Redirect status must be in the 3xx range") unless status.in?(300..399)
+      Response.new("", status, {"Location" => location})
+    end
+
     def file(path : String, status : Int32 = 200, content_type : String? = nil) : Response
       file_path = File.expand_path(path, Dir.current)
       content_type ||= MIME.from_filename(file_path, "application/octet-stream")

@@ -72,6 +72,8 @@ Requests without an `Accept` header are allowed.
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `context.head(status, headers)` to return a bodyless response with the
 specified status and headers.
+Redirect with `context.redirect("/new-path")`; the default status is 302, and
+other 3xx statuses can be supplied explicitly.
 Route handlers can modify response headers on the returned `Response`:
 
 ```crystal

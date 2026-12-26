@@ -114,6 +114,24 @@ describe Yamada::Context do
     response.headers["X-Job"].should eq("queued")
   end
 
+  it "creates a redirect response" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/old"), {} of String => String)
+
+    response = context.redirect("/new")
+
+    response.status.should eq(302)
+    response.headers["Location"].should eq("/new")
+    response.body.should eq("")
+  end
+
+  it "allows an explicit 3xx redirect status" do
+    context = Yamada::Context.new(Yamada::Request.new("GET", "/old"), {} of String => String)
+
+    response = context.redirect("/new", 301)
+
+    response.status.should eq(301)
+  end
+
   it "returns a file resolved relative to the current working directory" do
     context = Yamada::Context.new(Yamada::Request.new("GET", "/"), {} of String => String)
 
