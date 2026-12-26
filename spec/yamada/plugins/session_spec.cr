@@ -269,12 +269,34 @@ describe Yamada::Plugins::Session do
       storage.read("expired").should be_nil
     end
 
-    it "does not allow CSRF protection with server-side storage" do
+    it "stores and validates the CSRF token with server-side storage" do
       storage = Yamada::Plugins::Session::InMemorySessionStorage.new
-
-      expect_raises(ArgumentError, "Session CSRF protection requires cookie-backed session storage") do
-        Yamada::Plugins::Session.new(storage: storage, csrf_protection: true)
+      app = Yamada::Application.new do
+        install(Yamada::Plugins::Session.new(
+          storage: storage,
+          secure: false,
+          csrf_protection: true,
+        ))
+        get("/") do |context|
+          csrf_token = context.session[Yamada::Plugins::Session::CSRF_TOKEN_KEY].as_s
+          context.text(csrf_token)
+        end
+        post("/") { |context| context.text("route reached") }
       end
+      token_response = app.call(Yamada::Request.new("GET", "/"))
+      cookie = token_response.cookies["yamada_session"]
+      session_id = cookie.value
+      token = token_response.body
+      headers = HTTP::Headers{"Cookie" => cookie.to_cookie_header}
+
+      storage.read(session_id).not_nil!.data.should contain(Yamada::Plugins::Session::CSRF_TOKEN_KEY)
+      app.call(Yamada::Request.new("POST", "/", headers)).status.should eq(403)
+
+      headers["X-CSRF-Token"] = token
+      response = app.call(Yamada::Request.new("POST", "/", headers))
+
+      response.status.should eq(200)
+      response.body.should eq("route reached")
     end
   end
 end

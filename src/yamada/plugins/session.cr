@@ -29,9 +29,6 @@ module Yamada::Plugins
       raise ArgumentError.new("Session max_age must be positive") if @max_age <= Time::Span.zero
       if @storage
         raise ArgumentError.new("Session encryption applies only to cookie-backed sessions") if @encryption
-        if @csrf_protection
-          raise ArgumentError.new("Session CSRF protection requires cookie-backed session storage")
-        end
       else
         secret = @secret || raise ArgumentError.new("A session secret is required for cookie-backed sessions")
         raise ArgumentError.new("Session secret must be at least 32 bytes") if secret.bytesize < 32
