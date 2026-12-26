@@ -1,0 +1,10 @@
+name: yamada-hello-world
+version: 0.1.0
+
+dependencies:
+  yamada:
+    path: ../..
+
+targets:
+  hello_world:
+    main: src/main.cr
