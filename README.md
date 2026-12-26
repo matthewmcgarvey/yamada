@@ -114,23 +114,20 @@ reads, writes, and deletes session data while managing its cookie. Its `read`
 must reject invalid or expired sessions. Server-side storage is not encrypted
 by the plugin; configure at-rest protection in the storage backend if needed.
 
-Enable session-based CSRF protection with `csrf_protection: true`:
+Install `Yamada::Plugins::CSRFProtection` to check unsafe requests without
+requiring the session plugin:
 
 ```crystal
-install(Yamada::Plugins::Session.new(
-  ENV.fetch("YAMADA_SESSION_SECRET"),
-  csrf_protection: true,
-))
+install(Yamada::Plugins::CSRFProtection.new)
 ```
 
-Safe requests create a token in the session; they aren't CSRF-checked, and no
-token header is added to the response. Render the token in a hidden form field
-using `context.session[Yamada::Plugins::Session::CSRF_TOKEN_KEY].as_s`. Unsafe
-requests must submit it as `_yamada_csrf_token` in a URL-encoded form body or in
-the `X-CSRF-Token` request header. CSRF protection stores the token in the
-session and works with cookie-backed or server-side session storage. The session
-cookie remains `HttpOnly`, `Secure`, and `SameSite=Lax` by default; pass
-`secure: false` only for local plain-HTTP development.
+Safe requests pass through without CSRF checks. Unsafe requests must have an
+`Origin` matching the request's host and expected scheme, plus a non-empty
+`X-CSRF-Token` request header. This header is a browser-enforced custom-header
+check, not a secret token. The expected scheme defaults to HTTPS; set
+`expected_scheme: "http"` only for local plain-HTTP development. Session cookies
+are issued with `SameSite=Lax`; browsers do not send cookie attributes back in
+requests, so the server cannot verify `SameSite` on an incoming cookie.
 
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `context.head(status, headers)` to return a bodyless response with the

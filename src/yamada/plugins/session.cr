@@ -10,9 +10,6 @@ module Yamada::Plugins
     # Stores JSON session data in a signed cookie, or in a supplied server-side
     # SessionStorage addressed by an opaque random cookie ID.
     DEFAULT_COOKIE_NAME = "yamada_session"
-    CSRF_TOKEN_KEY      = "_yamada_csrf_token"
-    CSRF_FORM_FIELD     = "_yamada_csrf_token"
-    CSRF_HEADER_NAME    = "X-CSRF-Token"
     @cookie_config : CookieConfig
 
     def initialize(
@@ -24,7 +21,6 @@ module Yamada::Plugins
       @max_age : Time::Span = 30.days,
       @encryption : SessionEncryption? = nil,
       @storage : SessionStorage? = nil,
-      @csrf_protection : Bool = false,
     )
       raise ArgumentError.new("Session max_age must be positive") if @max_age <= Time::Span.zero
       if @storage
@@ -57,26 +53,17 @@ module Yamada::Plugins
                   end
         context.session = session
 
-        csrf_token = csrf_token_for(context.request, session) if @csrf_protection
-        if @csrf_protection && csrf_token.nil?
-          Yamada::Response.new(
-            "Forbidden",
-            403,
-            {"Content-Type" => "text/plain; charset=utf-8"},
-          )
-        else
-          response = next_handler.call(context)
+        response = next_handler.call(context)
 
-          if session.changed?
-            if session.empty?
-              request_storage.delete
-            else
-              request_storage.write(session.to_h.to_json, Time.utc + @max_age)
-            end
+        if session.changed?
+          if session.empty?
+            request_storage.delete
+          else
+            request_storage.write(session.to_h.to_json, Time.utc + @max_age)
           end
-
-          response
         end
+
+        response
       end
     end
 
@@ -84,41 +71,6 @@ module Yamada::Plugins
       Yamada::Session.new(JSON.parse(data).as_h)
     rescue
       nil
-    end
-
-    private def csrf_token_for(request : Yamada::Request, session : Yamada::Session) : String?
-      stored_token = session.get?(CSRF_TOKEN_KEY, String)
-      if safe_method?(request.method)
-        token = stored_token
-        unless token && !token.empty?
-          token = Random::Secure.hex(32)
-          session[CSRF_TOKEN_KEY] = token
-        end
-        return token
-      end
-
-      submitted_token = submitted_csrf_token(request)
-      return unless stored_token && submitted_token
-      return unless Crypto::Subtle.constant_time_compare(stored_token, submitted_token)
-
-      stored_token
-    end
-
-    private def submitted_csrf_token(request : Yamada::Request) : String?
-      if token = request.headers[CSRF_HEADER_NAME]?
-        return token
-      end
-
-      content_type = request.headers.get?("Content-Type").try(&.first)
-      return unless content_type.try(&.downcase.starts_with?("application/x-www-form-urlencoded"))
-
-      request.request_body.form[CSRF_FORM_FIELD]?
-    rescue
-      nil
-    end
-
-    private def safe_method?(method : String) : Bool
-      method.in?("GET", "HEAD", "OPTIONS", "TRACE")
     end
   end
 end
