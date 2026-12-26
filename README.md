@@ -69,7 +69,8 @@ end
 Non-matching requests receive `406 Not Acceptable` without reaching the route.
 Requests without an `Accept` header are allowed.
 
-Install the signed-cookie session plugin to access session data in handlers:
+Install the session plugin to access session data in handlers. By default, data
+is stored in a signed cookie:
 
 ```crystal
 install(Yamada::Plugins::Session.new(ENV.fetch("YAMADA_SESSION_SECRET")))
@@ -88,12 +89,30 @@ end
 Use a private, high-entropy signing secret of at least 32 bytes. By default,
 session values are JSON-serialized into a signed, **not encrypted**, cookie.
 To encrypt the payload before it is signed, provide a
-`Yamada::Plugins::SessionEncryption` implementation via `encryption:`. Use
+`Yamada::Plugins::Session::SessionEncryption` implementation via `encryption:`. Use
 authenticated encryption and manage its key separately from the signing secret;
 the plugin verifies the signature before decrypting. The cookie defaults to
 `HttpOnly`, `Secure`, `SameSite=Lax`, and a 30-day lifetime; pass `secure: false`
 only for local plain-HTTP development. Changing the signing secret invalidates
 existing sessions.
+
+Pass a `Yamada::Plugins::Session::SessionStorage` implementation to store data
+server-side instead. The cookie then contains only an opaque random session ID,
+and no signing secret is needed:
+
+```crystal
+storage = Yamada::Plugins::Session::InMemorySessionStorage.new
+install(Yamada::Plugins::Session.new(storage: storage))
+```
+
+`Yamada::Plugins::Session::InMemorySessionStorage` is thread-safe and useful for
+tests and development, but is process-local, non-persistent, and unsuitable for
+multi-instance production deployments. Implement
+`Yamada::Plugins::Session::SessionStorage` to use a database, cache, or other
+shared backend. A storage implementation opens a request-scoped handle that
+reads, writes, and deletes session data while managing its cookie. Its `read`
+must reject invalid or expired sessions. Server-side storage is not encrypted
+by the plugin; configure at-rest protection in the storage backend if needed.
 
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
 Use `context.head(status, headers)` to return a bodyless response with the

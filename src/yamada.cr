@@ -4,6 +4,7 @@ require "mime"
 require "base64"
 require "crypto/subtle"
 require "openssl/hmac"
+require "random/secure"
 require "uri"
 
 require "./yamada/request_body"
