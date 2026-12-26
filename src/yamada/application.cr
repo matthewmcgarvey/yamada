@@ -1,16 +1,37 @@
 module Yamada
   class Application
+    private struct ExceptionHandlerEntry
+      getter matcher : ExceptionMatcher?
+      getter scope_depth : Int32
+      getter order : Int32
+      getter handler : ExceptionHandler
+
+      def initialize(
+        @matcher : ExceptionMatcher?,
+        @scope_depth : Int32,
+        @order : Int32,
+        @handler : ExceptionHandler,
+      )
+      end
+
+      def matches?(exception : Exception) : Bool
+        @matcher.try(&.call(exception)) || @matcher.nil?
+      end
+    end
+
     private struct Route
       getter method : String
       getter segments : Array(String)
       getter handler : Handler
       getter plugins : Array(Plugin)
+      getter exception_handlers : Array(ExceptionHandlerEntry)
 
       def initialize(
         @method : String,
         path : String,
         @handler : Handler,
         @plugins : Array(Plugin),
+        @exception_handlers : Array(ExceptionHandlerEntry),
       )
         @segments = Application.path_segments(path)
       end
@@ -19,6 +40,9 @@ module Yamada
     @routes : Array(Route)
     @plugins : Array(Plugin)
     @scoped_plugins : Array(Plugin)
+    @exception_handlers : Array(ExceptionHandlerEntry)
+    @scoped_exception_handlers : Array(ExceptionHandlerEntry)
+    @exception_handler_order : Int32
     @route_depth : Int32
     @route_prefix : String
 
@@ -26,6 +50,9 @@ module Yamada
       @routes = [] of Route
       @plugins = [] of Plugin
       @scoped_plugins = [] of Plugin
+      @exception_handlers = [] of ExceptionHandlerEntry
+      @scoped_exception_handlers = [] of ExceptionHandlerEntry
+      @exception_handler_order = 0
       @route_depth = 0
       @route_prefix = ""
     end
@@ -39,6 +66,29 @@ module Yamada
       self
     end
 
+    def on_exception(&handler : ExceptionHandler) : self
+      add_exception_handler(nil, handler)
+    end
+
+    def on_exception(exception_type : T.class, &handler : Context, T -> Response) : self forall T
+      matcher = ->(exception : Exception) { exception.is_a?(T) }
+      wrapped_handler = ->(context : Context, exception : Exception) do
+        handler.call(context, exception.as(T))
+      end
+      add_exception_handler(matcher, wrapped_handler)
+    end
+
+    private def add_exception_handler(matcher : ExceptionMatcher?, handler : ExceptionHandler) : self
+      @exception_handler_order += 1
+      entry = ExceptionHandlerEntry.new(matcher, @route_depth, @exception_handler_order, handler)
+      if @route_depth > 0
+        @scoped_exception_handlers << entry
+      else
+        @exception_handlers << entry
+      end
+      self
+    end
+
     def mount(route_set : RouteSet) : self
       route_set.register(self)
       self
@@ -47,6 +97,7 @@ module Yamada
     def route(prefix : String, &)
       previous_prefix = @route_prefix
       previous_scoped_plugins = @scoped_plugins.dup
+      previous_scoped_exception_handlers = @scoped_exception_handlers.dup
       @route_prefix = join_paths(previous_prefix, prefix)
       @route_depth += 1
 
@@ -55,6 +106,7 @@ module Yamada
       ensure
         @route_prefix = previous_prefix
         @scoped_plugins = previous_scoped_plugins
+        @scoped_exception_handlers = previous_scoped_exception_handlers
         @route_depth -= 1
       end
 
@@ -101,14 +153,27 @@ module Yamada
         next unless matched
 
         context = Context.new(request, params)
-        handler = route.handler
-        route.plugins.reverse_each do |plugin|
-          handler = plugin.wrap(handler)
+        begin
+          handler = route.handler
+          route.plugins.reverse_each do |plugin|
+            handler = plugin.wrap(handler)
+          end
+          @plugins.reverse_each do |plugin|
+            handler = plugin.wrap(handler)
+          end
+          response = handler.call(context)
+        rescue exception : Exception
+          error_handler = exception_handler_for(exception, route.exception_handlers)
+          response = if error_handler
+                       error_handler.call(context, exception)
+                     else
+                       Response.new(
+                         "Internal Server Error",
+                         500,
+                         {"Content-Type" => "text/plain; charset=utf-8"},
+                       )
+                     end
         end
-        @plugins.reverse_each do |plugin|
-          handler = plugin.wrap(handler)
-        end
-        response = handler.call(context)
         if cookies = context.response_cookies?
           response.cookies = cookies
         end
@@ -143,8 +208,33 @@ module Yamada
         join_paths(@route_prefix, path),
         handler,
         @scoped_plugins.dup,
+        @scoped_exception_handlers.dup,
       )
       self
+    end
+
+    private def exception_handler_for(
+      exception : Exception,
+      route_handlers : Array(ExceptionHandlerEntry),
+    ) : ExceptionHandler?
+      handlers = route_handlers + @exception_handlers
+      scope_depths = handlers.map(&.scope_depth).uniq.sort.reverse
+
+      scope_depths.each do |scope_depth|
+        scoped_handlers = handlers
+          .select { |entry| entry.scope_depth == scope_depth }
+          .sort_by(&.order)
+
+        scoped_handlers.each do |entry|
+          return entry.handler if entry.matcher && entry.matches?(exception)
+        end
+
+        scoped_handlers.each do |entry|
+          return entry.handler unless entry.matcher
+        end
+      end
+
+      nil
     end
 
     private def join_paths(prefix : String, path : String) : String

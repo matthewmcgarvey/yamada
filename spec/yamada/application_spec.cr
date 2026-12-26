@@ -141,4 +141,112 @@ describe Yamada::Application do
     response.cookies["session"].expires.not_nil!.should be < Time.utc
     response.cookies["theme"].expires.not_nil!.should be < Time.utc
   end
+
+  it "handles route exceptions with the configured exception handler" do
+    app = Yamada::Application.new do
+      on_exception do |context, exception|
+        context.text("Handled: #{exception.message}", 500)
+      end
+      get("/") { |context| raise "route failed" }
+    end
+
+    response = app.call(Yamada::Request.new("GET", "/"))
+
+    response.status.should eq(500)
+    response.body.should eq("Handled: route failed")
+  end
+
+  it "tries exception handlers in definition order before the fallback" do
+    app = Yamada::Application.new do
+      on_exception do |context, exception|
+        context.text("Fallback: #{exception.message}", 500)
+      end
+      on_exception(RouteFailure) do |context, exception|
+        context.text("Subclass: #{exception.message}", 422)
+      end
+      on_exception(BaseRouteFailure) do |context, exception|
+        context.text("Parent class: #{exception.message}", 409)
+      end
+      get("/specific") { |context| raise RouteFailure.new("invalid") }
+      get("/parent") { |context| raise BaseRouteFailure.new("parent error") }
+      get("/fallback") { |context| raise "unexpected" }
+    end
+
+    specific = app.call(Yamada::Request.new("GET", "/specific"))
+    parent = app.call(Yamada::Request.new("GET", "/parent"))
+    fallback = app.call(Yamada::Request.new("GET", "/fallback"))
+
+    specific.status.should eq(422)
+    specific.body.should eq("Subclass: invalid")
+    parent.status.should eq(409)
+    parent.body.should eq("Parent class: parent error")
+    fallback.status.should eq(500)
+    fallback.body.should eq("Fallback: unexpected")
+  end
+
+  it "scopes exception handlers to their route group" do
+    app = Yamada::Application.new do
+      route("/scoped") do
+        on_exception(RouteFailure) do |context, exception|
+          context.text("Scoped: #{exception.message}", 422)
+        end
+        get("/") { |context| raise RouteFailure.new("scoped failure") }
+      end
+      get("/outside") { |context| raise RouteFailure.new("outside failure") }
+    end
+
+    scoped = app.call(Yamada::Request.new("GET", "/scoped"))
+
+    scoped.status.should eq(422)
+    scoped.body.should eq("Scoped: scoped failure")
+    outside = app.call(Yamada::Request.new("GET", "/outside"))
+
+    outside.status.should eq(500)
+    outside.body.should eq("Internal Server Error")
+  end
+
+  it "falls back through parent route groups and lets child handlers override" do
+    app = Yamada::Application.new do
+      route("/api") do
+        on_exception(RouteFailure) do |context, exception|
+          context.text("Parent: #{exception.message}", 500)
+        end
+
+        route("/inherited") do
+          get("/") { |context| raise RouteFailure.new("inherited failure") }
+        end
+
+        route("/overridden") do
+          on_exception(RouteFailure) do |context, exception|
+            context.text("Child: #{exception.message}", 500)
+          end
+          get("/") { |context| raise RouteFailure.new("child failure") }
+        end
+      end
+    end
+
+    inherited = app.call(Yamada::Request.new("GET", "/api/inherited"))
+    overridden = app.call(Yamada::Request.new("GET", "/api/overridden"))
+
+    inherited.body.should eq("Parent: inherited failure")
+    overridden.body.should eq("Child: child failure")
+  end
+
+  it "returns a generic 500 response when no exception handler matches" do
+    app = Yamada::Application.new do
+      get("/") { |context| raise "route failed" }
+    end
+
+    response = app.call(Yamada::Request.new("GET", "/"))
+
+    response.status.should eq(500)
+    response.body.should eq("Internal Server Error")
+    response.body.should_not contain("route failed")
+  end
+end
+
+class BaseRouteFailure < Exception
+end
+
+class RouteFailure < BaseRouteFailure
 end

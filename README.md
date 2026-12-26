@@ -21,6 +21,10 @@ Then run `shards install`.
 require "yamada"
 
 app = Yamada.application do
+  on_exception do |context, exception|
+    context.text("Request failed: #{exception.message}", 500)
+  end
+
   get("/") do |context|
     context.text("Hello, world!")
   end
@@ -53,6 +57,14 @@ app.mount(UserRoutes.new)
 ```
 
 Routes currently support `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`.
+Use `on_exception(ExceptionType) { |context, error| ... }` for a specific
+exception class and an untyped `on_exception { ... }` as a fallback. Handlers
+are tried in definition order within the current route group; typed handlers
+are checked before that group's fallback. If none matches, lookup continues
+through parent groups and then application-level handlers. Put subclass
+handlers before parent-class handlers; the first matching typed handler wins.
+If no handler matches, Yamada returns a generic `500 Internal Server Error`
+response without exposing the exception details.
 Path segments prefixed with `:` are exposed through `context.param(name)`.
 Read query strings with `context.query_param(name)` (returns `nil` when absent)
 or access all decoded values through `context.query_params`. Incoming cookies
