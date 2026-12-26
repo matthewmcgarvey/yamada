@@ -12,6 +12,60 @@ module Yamada::Plugins
     DEFAULT_COOKIE_NAME = "yamada_session"
     @cookie_config : CookieConfig
 
+    private class RequestState
+      @request_storage : SessionStorage::Request?
+      @session : Yamada::Session?
+
+      def initialize(
+        @storage : SessionStorage,
+        @context : Yamada::Context,
+        @cookie : CookieConfig,
+        @max_age : Time::Span,
+      )
+      end
+
+      def load : Yamada::Session
+        if session = @session
+          return session
+        end
+
+        request_storage = @storage.open(@context, @cookie)
+        @request_storage = request_storage
+        stored = request_storage.read
+        session = if stored
+                    if loaded = decode_stored_session(stored.data)
+                      loaded
+                    else
+                      request_storage.delete
+                      Yamada::Session.new
+                    end
+                  else
+                    Yamada::Session.new
+                  end
+        @session = session
+        session
+      end
+
+      def persist : Nil
+        return unless session = @session
+        return unless session.changed?
+
+        request_storage = @request_storage.not_nil!
+        if session.empty?
+          request_storage.delete
+        else
+          request_storage.write(session.to_h.to_json, Time.utc + @max_age)
+        end
+        nil
+      end
+
+      private def decode_stored_session(data : String) : Yamada::Session?
+        Yamada::Session.new(JSON.parse(data).as_h)
+      rescue
+        nil
+      end
+    end
+
     def initialize(
       @secret : String? = nil,
       @cookie_name : String = DEFAULT_COOKIE_NAME,
@@ -39,38 +93,13 @@ module Yamada::Plugins
           @secret.not_nil!,
           @encryption,
         )
-        request_storage = storage.open(context, @cookie_config)
-        stored = request_storage.read
-        session = if stored
-                    if loaded = decode_stored_session(stored.data)
-                      loaded
-                    else
-                      request_storage.delete
-                      Yamada::Session.new
-                    end
-                  else
-                    Yamada::Session.new
-                  end
-        context.session = session
+        request_state = RequestState.new(storage, context, @cookie_config, @max_age)
+        context.defer_session(-> { request_state.load })
 
         response = next_handler.call(context)
-
-        if session.changed?
-          if session.empty?
-            request_storage.delete
-          else
-            request_storage.write(session.to_h.to_json, Time.utc + @max_age)
-          end
-        end
-
+        request_state.persist
         response
       end
-    end
-
-    private def decode_stored_session(data : String) : Yamada::Session?
-      Yamada::Session.new(JSON.parse(data).as_h)
-    rescue
-      nil
     end
   end
 end

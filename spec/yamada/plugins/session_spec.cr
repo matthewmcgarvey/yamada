@@ -10,6 +10,54 @@ private class ReverseSessionEncryption < Yamada::Plugins::Session::SessionEncryp
   end
 end
 
+private class SessionStorageCallCounts
+  property open_count : Int32 = 0
+  property read_count : Int32 = 0
+  property write_count : Int32 = 0
+  property delete_count : Int32 = 0
+end
+
+private class CountingSessionStorage < Yamada::Plugins::Session::SessionStorage
+  getter counts : SessionStorageCallCounts
+  @storage : Yamada::Plugins::Session::InMemorySessionStorage
+
+  def initialize
+    @storage = Yamada::Plugins::Session::InMemorySessionStorage.new
+    @counts = SessionStorageCallCounts.new
+  end
+
+  def open(
+    context : Yamada::Context,
+    cookie : Yamada::Plugins::Session::CookieConfig,
+  ) : Yamada::Plugins::Session::SessionStorage::Request
+    @counts.open_count += 1
+    Request.new(@storage.open(context, cookie), @counts)
+  end
+
+  private class Request < Yamada::Plugins::Session::SessionStorage::Request
+    def initialize(
+      @request : Yamada::Plugins::Session::SessionStorage::Request,
+      @counts : SessionStorageCallCounts,
+    )
+    end
+
+    def read : Yamada::Plugins::Session::StoredSession?
+      @counts.read_count += 1
+      @request.read
+    end
+
+    def write(data : String, expires_at : Time) : Nil
+      @counts.write_count += 1
+      @request.write(data, expires_at)
+    end
+
+    def delete : Nil
+      @counts.delete_count += 1
+      @request.delete
+    end
+  end
+end
+
 describe Yamada::Plugins::Session do
   context "with cookie storage" do
     it "writes changed session data to a secure signed cookie" do
@@ -146,6 +194,40 @@ describe Yamada::Plugins::Session do
   end
 
   context "with server-side storage" do
+    it "does not open session storage when the handler never accesses the session" do
+      storage = CountingSessionStorage.new
+      app = Yamada::Application.new do
+        install(Yamada::Plugins::Session.new(storage: storage))
+        get("/") { |context| context.text("no session needed") }
+      end
+
+      response = app.call(Yamada::Request.new("GET", "/"))
+
+      response.body.should eq("no session needed")
+      storage.counts.open_count.should eq(0)
+      storage.counts.read_count.should eq(0)
+      storage.counts.write_count.should eq(0)
+    end
+
+    it "loads session storage once on first access and persists changes" do
+      storage = CountingSessionStorage.new
+      app = Yamada::Application.new do
+        install(Yamada::Plugins::Session.new(storage: storage, secure: false))
+        get("/") do |context|
+          context.session["user_id"] = "42"
+          context.session.get?("user_id", String).should eq("42")
+          context.text("session loaded")
+        end
+      end
+
+      response = app.call(Yamada::Request.new("GET", "/"))
+
+      response.body.should eq("session loaded")
+      storage.counts.open_count.should eq(1)
+      storage.counts.read_count.should eq(1)
+      storage.counts.write_count.should eq(1)
+    end
+
     it "stores session data in a supplied server-side store" do
       storage = Yamada::Plugins::Session::InMemorySessionStorage.new
       app = Yamada::Application.new do

@@ -3,17 +3,32 @@ module Yamada
     getter request : Request
     @response_cookies : HTTP::Cookies?
     @session : Session?
+    @session_loader : Proc(Session)?
 
     def initialize(@request : Request, @params : Hash(String, String))
     end
 
     # Available when Yamada::Plugins::Session is installed.
     def session : Session
-      @session || raise ArgumentError.new("No session plugin is installed for this request")
+      if session = @session
+        return session
+      end
+
+      loader = @session_loader || raise ArgumentError.new("No session plugin is installed for this request")
+      session = loader.call
+      @session = session
+      @session_loader = nil
+      session
     end
 
     def session=(session : Session) : Session
       @session = session
+      @session_loader = nil
+    end
+
+    def defer_session(loader : Proc(Session)) : Nil
+      @session_loader = loader
+      nil
     end
 
     def cookies : HTTP::Cookies
